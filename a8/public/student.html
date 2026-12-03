@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<!-- ============================================================
+     COMP 322 - Assignment 8
+     student.html
+     Author: Charlestone Mayenga
+     Purpose: Form with six student fields and four buttons.
+              Each button sends an AJAX request to /api/student.
+     ============================================================ -->
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Student Records</title>
+    <style>
+        body { font-family: Arial, Helvetica, sans-serif; margin: 30px; }
+        td { padding: 4px; }
+        td.label { text-align: right; padding-right: 8px; }
+        input[type="text"] { width: 320px; padding: 3px; }
+        button { font-size: 15px; padding: 6px 16px; margin-right: 6px; }
+        #output { margin-top: 24px; font-size: 16px; }
+        .ok { color: #1a7f37; font-weight: bold; }
+        .err { color: #cc0000; font-weight: bold; }
+        #output table { border-collapse: collapse; }
+        #output th, #output td { border: 1px solid #999; padding: 6px 10px; }
+        #output th { background: #003366; color: #fff; }
+    </style>
+</head>
+<body>
+
+    <h1>Student Records</h1>
+
+    <!-- ----- Input fields (requirement 3.i) ----- -->
+    <table>
+        <tr><td class="label">First name:</td>
+            <td><input type="text" id="firstName" placeholder="John"></td></tr>
+        <tr><td class="label">Last name:</td>
+            <td><input type="text" id="lastName" placeholder="Doe"></td></tr>
+        <tr><td class="label">Student ID:</td>
+            <td><input type="text" id="studentId" placeholder="123456"></td></tr>
+        <tr><td class="label">Mailing address:</td>
+            <td><input type="text" id="address"
+                       placeholder="1601 E. Market Street, Greensboro, NC, 27411"></td></tr>
+        <tr><td class="label">Phone number:</td>
+            <td><input type="text" id="phone" placeholder="336-334-7500"></td></tr>
+        <tr><td class="label">Email address:</td>
+            <td><input type="text" id="email" placeholder="jdoe@aggies.ncat.edu"></td></tr>
+    </table>
+
+    <!-- ----- Buttons (requirement 3.ii) ----- -->
+    <p>
+        <button onclick="addStudent()">Add</button>
+        <button onclick="findStudent()">Find</button>
+        <button onclick="updateStudent()">update</button>
+        <button onclick="deleteStudent()">delete</button>
+    </p>
+
+    <!-- ----- Message / student list area (requirement 3.iii) ----- -->
+    <div id="output">Fill in the form and click a button.</div>
+
+    <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+    <script>
+        // Reads the six inputs into one object
+        function formData() {
+            return {
+                firstName: $("#firstName").val().trim(),
+                lastName:  $("#lastName").val().trim(),
+                studentId: $("#studentId").val().trim(),
+                address:   $("#address").val().trim(),
+                phone:     $("#phone").val().trim(),
+                email:     $("#email").val().trim()
+            };
+        }
+
+        // Shows a message in the output div. .text() keeps any
+        // characters in the message from being treated as HTML.
+        function showMessage(text, isError) {
+            $("#output").empty().append(
+                $("<span>").addClass(isError ? "err" : "ok").text(text)
+            );
+        }
+
+        // Pulls the server's error text out of a failed response
+        function errorText(xhr) {
+            return xhr.responseText || "Request failed";
+        }
+
+        // Draws a list of student documents as a table
+        function showStudents(list) {
+            if (!Array.isArray(list)) { list = [list]; }
+            const table = $("<table>");
+            table.append("<tr><th>First</th><th>Last</th><th>ID</th>" +
+                         "<th>Address</th><th>Phone</th><th>Email</th></tr>");
+            list.forEach(function (s) {
+                const row = $("<tr>");
+                [s.firstName, s.lastName, s.studentId, s.address,
+                 s.phone, s.email].forEach(function (value) {
+                    row.append($("<td>").text(value || ""));
+                });
+                table.append(row);
+            });
+            $("#output").empty().append(table);
+        }
+
+        // ----- Add: POST /api/student -----
+        function addStudent() {
+            $.ajax({
+                url: "/api/student",
+                type: "POST",
+                contentType: "application/json",
+                data: JSON.stringify(formData()),
+                success: function (msg) { showMessage(msg, false); },
+                error: function (xhr) { showMessage(errorText(xhr), true); }
+            });
+        }
+
+        // ----- Find: by ID if one is typed, otherwise by name -----
+        function findStudent() {
+            const d = formData();
+            let url;
+            if (d.studentId !== "") {
+                url = "/api/student/" + encodeURIComponent(d.studentId);
+            } else if (d.firstName !== "" || d.lastName !== "") {
+                url = "/api/student?name=" +
+                      encodeURIComponent(d.firstName || d.lastName);
+            } else {
+                showMessage("Error: enter a student ID or a name to find", true);
+                return;
+            }
+            $.ajax({
+                url: url,
+                type: "GET",
+                success: function (data) { showStudents(data); },
+                error: function (xhr) { showMessage(errorText(xhr), true); }
+            });
+        }
+
+        // ----- update: PUT /api/student/:id -----
+        function updateStudent() {
+            const d = formData();
+            if (d.studentId === "") {
+                showMessage("Error: enter the student ID to update", true);
+                return;
+            }
+            $.ajax({
+                url: "/api/student/" + encodeURIComponent(d.studentId),
+                type: "PUT",
+                contentType: "application/json",
+                data: JSON.stringify(d),
+                success: function (msg) { showMessage(msg, false); },
+                error: function (xhr) { showMessage(errorText(xhr), true); }
+            });
+        }
+
+        // ----- delete: DELETE /api/student/:id -----
+        function deleteStudent() {
+            const d = formData();
+            if (d.studentId === "") {
+                showMessage("Error: enter the student ID to delete", true);
+                return;
+            }
+            $.ajax({
+                url: "/api/student/" + encodeURIComponent(d.studentId),
+                type: "DELETE",
+                success: function (msg) { showMessage(msg, false); },
+                error: function (xhr) { showMessage(errorText(xhr), true); }
+            });
+        }
+    </script>
+
+</body>
+</html>

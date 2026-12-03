@@ -1,0 +1,16 @@
+{
+  "name": "a8",
+  "version": "1.0.0",
+  "main": "app.js",
+  "scripts": {
+    "start": "node --env-file=.env app.js"
+  },
+  "keywords": [],
+  "author": "Charlestone Mayenga",
+  "license": "ISC",
+  "description": "Student REST API with Express and MongoDB",
+  "dependencies": {
+    "express": "^5.3.0",
+    "mongodb": "^7.9.1"
+  }
+}
