@@ -56,6 +56,111 @@ app.post("/api/student", async function (req, res) {
 });
 
 /* ------------------------------------------------------------
+   GET /api/student?name=...: find students by first or last name
+   Used by the Find button when a name is typed instead of an ID.
+   Declared separately from the :id route below, so they never clash.
+   ------------------------------------------------------------ */
+app.get("/api/student", async function (req, res) {
+    try {
+        const name = (req.query.name || "").trim();
+        if (name === "") {
+            return res.status(400).send("Error: enter a name to search for");
+        }
+
+        // Escape characters that have special meaning in a regex so
+        // the search text is treated as plain text
+        const safe = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+        const pattern = new RegExp(safe, "i");   // i = ignore case
+
+        const found = await students
+            .find({ $or: [{ firstName: pattern }, { lastName: pattern }] },
+                  { projection: { _id: 0 } })
+            .toArray();
+
+        if (found.length === 0) {
+            return res.status(404).send("Error: no student found named " + name);
+        }
+        res.json(found);
+    } catch (err) {
+        console.error(err);
+        res.status(500).send("Error: server problem");
+    }
+});
+
+/* ------------------------------------------------------------
+   GET /api/student/:id: find one student by student ID
+   ------------------------------------------------------------ */
+app.get("/api/student/:id", async function (req, res) {
+    try {
+        const student = await students.findOne(
+            { studentId: req.params.id },
+            { projection: { _id: 0 } }
+        );
+        if (!student) {
+            return res.status(404).send("Error: no student with ID " + req.params.id);
+        }
+        res.json(student);
+    } catch (err) {
+        console.error(err);
+        res.status(500).send("Error: server problem");
+    }
+});
+
+/* ------------------------------------------------------------
+   PUT /api/student/:id: update a student by student ID
+   Only fields that were filled in are changed. The ID itself
+   is never changed.
+   ------------------------------------------------------------ */
+app.put("/api/student/:id", async function (req, res) {
+    try {
+        const { firstName, lastName, address, phone, email } = req.body;
+
+        // Build the update from non-empty fields only
+        const changes = {};
+        if (firstName) changes.firstName = firstName;
+        if (lastName)  changes.lastName = lastName;
+        if (address)   changes.address = address;
+        if (phone)     changes.phone = phone;
+        if (email)     changes.email = email;
+
+        if (Object.keys(changes).length === 0) {
+            return res.status(400).send("Error: fill in at least one field to update");
+        }
+
+        const result = await students.updateOne(
+            { studentId: req.params.id },
+            { $set: changes }
+        );
+
+        // matchedCount is 0 when no document has that ID
+        if (result.matchedCount === 0) {
+            return res.status(404).send("Error: no student with ID " + req.params.id);
+        }
+        res.send("Success: student " + req.params.id + " updated");
+    } catch (err) {
+        console.error(err);
+        res.status(500).send("Error: server problem");
+    }
+});
+
+/* ------------------------------------------------------------
+   DELETE /api/student/:id: delete a student by student ID
+   ------------------------------------------------------------ */
+app.delete("/api/student/:id", async function (req, res) {
+    try {
+        const result = await students.deleteOne({ studentId: req.params.id });
+
+        if (result.deletedCount === 0) {
+            return res.status(404).send("Error: no student with ID " + req.params.id);
+        }
+        res.send("Success: student " + req.params.id + " deleted");
+    } catch (err) {
+        console.error(err);
+        res.status(500).send("Error: server problem");
+    }
+});
+
+/* ------------------------------------------------------------
    Connect to MongoDB first, then start accepting requests
    ------------------------------------------------------------ */
 async function start() {
